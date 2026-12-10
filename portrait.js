@@ -26,15 +26,13 @@ window.PORTRAIT_SETTINGS = {
   fingers: []
 };
 
-// Default caption, song, and watermark settings (can also be customized live in the Studio panel)
+// Default caption and song settings (can also be customized live in the Studio panel)
 window.PORTRAIT_EXTRAS = {
   caption: "🎂 Happy Birthday! 🎉✨",
   captionStyle: "gold",        // "gold" | "pink" | "cyan" | "rainbow" | "white"
   captionPos: "bottom",        // "bottom" | "top"
   emojisEnabled: true,
-  songId: "birthday",          // "birthday" | "romantic" | "party" | "ambient" | "none"
-  watermark: "Govind",
-  watermarkStyle: "badge"      // "badge" | "signature" | "minimal"
+  songId: "birthday"           // "birthday" | "romantic" | "party" | "ambient" | "none"
 };
 
 window.PORTRAIT_SRC = "";   // filled in by my-portrait.js (your photo stays on your computer)

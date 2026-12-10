@@ -40,6 +40,8 @@
   let debug = false;
   let sharedMode = false;
 
+  const WATERMARK_TEXT = "@govind";
+
   const defaultExtras = Object.assign({
     caption: "🎂 Happy Birthday! 🎉✨",
     captionStyle: "gold",
@@ -47,8 +49,6 @@
     emojisEnabled: true,
     songId: "birthday",
     customAudioUrl: "",
-    watermark: "Govind",
-    watermarkStyle: "badge",
   }, window.PORTRAIT_EXTRAS || {});
 
   let extras = (() => {
@@ -790,27 +790,37 @@
   }
 
   // Cached caption state so 60fps frames don't re-run Intl.Segmenter, measureText, or shadowBlur
+  const CAPTION_FONT = '"Playfair Display", Georgia, "Times New Roman", serif';
+  const WM_FONT = '"JetBrains Mono", "Courier New", ui-monospace, monospace';
   let captionMetaKey = "";
-  let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 20, padX: 20, textMaxW: 200 };
+  let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 15, padX: 14, textMaxW: 200 };
   let captionStaticKey = "";
   let captionStaticCanvas = null;
   let captionStaticW = 0;
   let captionStaticH = 0;
 
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      captionMetaKey = "";
+      captionStaticKey = "";
+      wmKey = "";
+    }).catch(() => {});
+  }
+
   function ensureCaptionMeta(raw, W, H, eqSpace) {
-    const fontSize = clamp(Math.round(Math.min(W * 0.032, H * 0.036)), 16, 28);
+    const fontSize = clamp(Math.round(Math.min(W * 0.022, H * 0.025)), 13, 18);
     const key = `${raw}|${fontSize}|${W}|${eqSpace}`;
     if (key === captionMetaKey) return captionMeta;
     captionMetaKey = key;
     const graphemes = splitGraphemes(raw);
-    const maxBoxW = Math.min(W - 36, 700);
+    const maxBoxW = Math.min(W - 36, 560);
     ctx.save();
-    ctx.font = `700 ${fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+    ctx.font = `italic 700 ${fontSize}px ${CAPTION_FONT}`;
     const metrics = ctx.measureText(raw);
     ctx.restore();
-    const padX = clamp(fontSize * 0.95, 16, 26);
+    const padX = clamp(fontSize * 0.9, 13, 18);
     const boxW = Math.min(maxBoxW, metrics.width + padX * 2 + eqSpace);
-    const boxH = fontSize * 1.95;
+    const boxH = fontSize * 1.85;
     captionMeta = { graphemes, boxW, boxH, fontSize, padX, textMaxW: boxW - padX * 2 - eqSpace };
     return captionMeta;
   }
@@ -868,7 +878,7 @@
       grad.addColorStop(1, themeCfg.b);
     }
 
-    cctx.font = `700 ${meta.fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+    cctx.font = `italic 700 ${meta.fontSize}px ${CAPTION_FONT}`;
     cctx.textAlign = "center";
     cctx.textBaseline = "middle";
     cctx.fillStyle = grad;
@@ -944,7 +954,7 @@
         grad.addColorStop(1, themeCfg.b);
       }
 
-      ctx.font = `700 ${meta.fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+      ctx.font = `italic 700 ${meta.fontSize}px ${CAPTION_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = grad;
@@ -964,35 +974,27 @@
     ctx.restore();
   }
 
-  // Classy "Govind" Watermark in the bottom-right corner (cached sprite for 60fps smoothness)
+  // Locked minimal "@govind" watermark in the bottom-right corner (cached sprite for 60fps smoothness)
   let wmKey = "";
   let wmCanvas = null;
   let wmW = 0;
   let wmH = 0;
-  let wmPad = 14;
+  let wmPad = 10;
 
-  function ensureWatermarkSprite(raw, style, dark, small) {
-    const key = `${raw}|${style}|${dark ? 1 : 0}|${small ? 1 : 0}`;
+  function ensureWatermarkSprite(dark, small) {
+    const key = `${dark ? 1 : 0}|${small ? 1 : 0}`;
     if (key === wmKey && wmCanvas) return wmCanvas;
     wmKey = key;
 
-    const label = style === "badge"
-      ? `✦ ${raw.toUpperCase()} ✦`
-      : style === "signature"
-        ? `Made by ${raw} ✨`
-        : `© ${raw}`;
-
-    const fontSize = small ? 11 : 12.5;
-    const font = style === "signature"
-      ? `italic 600 ${fontSize + 1}px Georgia, "Times New Roman", serif`
-      : `700 ${fontSize}px ui-monospace, Menlo, monospace`;
+    const fontSize = small ? 9.5 : 10.5;
+    const font = `600 ${fontSize}px ${WM_FONT}`;
 
     if (!wmCanvas) wmCanvas = document.createElement("canvas");
     const wctx = wmCanvas.getContext("2d");
     wctx.font = font;
-    const tw = wctx.measureText(label).width;
-    const bw = Math.ceil(tw + 24);
-    const bh = 26;
+    const tw = wctx.measureText(WATERMARK_TEXT).width;
+    const bw = Math.ceil(tw + 4);
+    const bh = 16;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     wmW = bw + wmPad * 2;
@@ -1001,51 +1003,27 @@
     wmCanvas.height = wmH * dpr;
     wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (style === "badge") {
-      const bx = wmPad, by = wmPad, rad = 13;
-      wctx.beginPath();
-      wctx.moveTo(bx + rad, by);
-      wctx.arcTo(bx + bw, by, bx + bw, by + bh, rad);
-      wctx.arcTo(bx + bw, by + bh, bx, by + bh, rad);
-      wctx.arcTo(bx, by + bh, bx, by, rad);
-      wctx.arcTo(bx, by, bx + bw, by, rad);
-      wctx.closePath();
-      wctx.fillStyle = dark ? "rgba(12, 12, 18, 0.62)" : "rgba(255, 255, 255, 0.74)";
-      wctx.fill();
-      wctx.lineWidth = 1;
-      wctx.strokeStyle = dark ? "rgba(255, 215, 130, 0.42)" : "rgba(40, 40, 50, 0.25)";
-      wctx.shadowColor = dark ? "rgba(255, 210, 120, 0.45)" : "rgba(0,0,0,0.1)";
-      wctx.shadowBlur = 10;
-      wctx.stroke();
-    }
-
     wctx.font = font;
     wctx.textAlign = "center";
     wctx.textBaseline = "middle";
-    wctx.shadowColor = dark ? "rgba(255, 215, 130, 0.55)" : "transparent";
-    wctx.shadowBlur = dark ? 8 : 0;
-    wctx.fillStyle = style === "badge"
-      ? (dark ? "#ffe3a3" : "#1f1f28")
-      : (dark ? "rgba(240, 240, 248, 0.86)" : "rgba(24, 24, 30, 0.78)");
-    wctx.fillText(label, wmW / 2, wmH / 2 + 0.5);
+    wctx.shadowColor = dark ? "rgba(255, 215, 130, 0.4)" : "transparent";
+    wctx.shadowBlur = dark ? 6 : 0;
+    wctx.fillStyle = dark ? "rgba(255, 232, 178, 0.72)" : "rgba(30, 30, 38, 0.65)";
+    wctx.fillText(WATERMARK_TEXT, wmW / 2, wmH / 2 + 0.5);
     return wmCanvas;
   }
 
   function drawWatermark(t, W, H, dark) {
-    const raw = (extras.watermark || "").trim();
-    if (!raw) return;
-
     const fade = smooth(0.5, 1.6, t);
     if (fade <= 0.01) return;
 
-    const style = extras.watermarkStyle || "badge";
-    const sprite = ensureWatermarkSprite(raw, style, dark, W < 540);
-    const margin = W < 540 ? 12 : 18;
+    const sprite = ensureWatermarkSprite(dark, W < 540);
+    const margin = W < 540 ? 10 : 14;
     const x = W - (wmW - wmPad) - margin;
     const y = H - (wmH - wmPad) - margin;
 
     ctx.save();
-    ctx.globalAlpha = fade * (dark ? 0.9 : 0.84);
+    ctx.globalAlpha = fade;
     ctx.drawImage(sprite, x, y, wmW, wmH);
     ctx.restore();
   }
@@ -1100,7 +1078,7 @@
   const studioPicker = document.getElementById("studio-picker");
   if (studioPicker) studioPicker.addEventListener("change", () => loadFile(studioPicker.files[0]));
 
-  // ---------- Studio Controls: Caption, Song, Presets, Watermark ----------
+  // ---------- Studio Controls: Caption, Song, Presets ----------
   const PRESETS = {
     birthday: { caption: "🎂 Happy Birthday! 🎉✨", captionStyle: "gold", songId: "birthday", emojisEnabled: true },
     romantic: { caption: "❤️ Forever & Always 💕✨", captionStyle: "pink", songId: "romantic", emojisEnabled: true },
@@ -1114,8 +1092,6 @@
   const chkEmojis = document.getElementById("chk-emojis");
   const selSong = document.getElementById("sel-song");
   const rngVolume = document.getElementById("rng-volume");
-  const inpWatermark = document.getElementById("inp-watermark");
-  const selWatermarkStyle = document.getElementById("sel-watermark-style");
   const audioPicker = document.getElementById("audio-picker");
   const inpAudioUrl = document.getElementById("inp-audio-url");
   const audioUrlWrap = document.getElementById("audio-url-wrap");
@@ -1142,8 +1118,6 @@
     if (selCaptionStyle) selCaptionStyle.value = extras.captionStyle || "gold";
     if (selCaptionPos) selCaptionPos.value = extras.captionPos || "bottom";
     if (chkEmojis) chkEmojis.checked = extras.emojisEnabled !== false;
-    if (inpWatermark) inpWatermark.value = extras.watermark ?? "Govind";
-    if (selWatermarkStyle) selWatermarkStyle.value = extras.watermarkStyle || "badge";
     if (selSong) {
       if (extras.songId === "custom" && !selSong.querySelector('option[value="custom"]')) {
         const opt = document.createElement("option");
@@ -1179,8 +1153,6 @@
   if (selCaptionStyle) selCaptionStyle.addEventListener("change", () => { extras.captionStyle = selCaptionStyle.value; saveExtras(); });
   if (selCaptionPos) selCaptionPos.addEventListener("change", () => { extras.captionPos = selCaptionPos.value; saveExtras(); });
   if (chkEmojis) chkEmojis.addEventListener("change", () => { extras.emojisEnabled = chkEmojis.checked; saveExtras(); });
-  if (inpWatermark) inpWatermark.addEventListener("input", () => { extras.watermark = inpWatermark.value; saveExtras(); });
-  if (selWatermarkStyle) selWatermarkStyle.addEventListener("change", () => { extras.watermarkStyle = selWatermarkStyle.value; saveExtras(); });
 
   const emojiBar = document.getElementById("emoji-bar");
   if (emojiBar && inpCaption) {
@@ -1277,8 +1249,6 @@
         emojisEnabled: extras.emojisEnabled,
         songId: shareSongId,
         customAudioUrl: extras.customAudioUrl,
-        watermark: extras.watermark,
-        watermarkStyle: extras.watermarkStyle,
         theme,
       }, image);
 
@@ -1514,8 +1484,6 @@
             emojisEnabled: data.em !== 0,
             songId: data.m || "birthday",
             customAudioUrl: data.mu || "",
-            watermark: data.w ?? "Govind",
-            watermarkStyle: data.ws || "badge",
           });
           if (data.t) theme = data.t;
           if (welcome) welcome.hidden = true;
@@ -1525,7 +1493,7 @@
           const giftPreview = document.getElementById("gift-preview");
           const giftFrom = document.getElementById("gift-from");
           if (giftPreview) giftPreview.textContent = extras.caption || "✨ Animated Portrait ✨";
-          if (giftFrom) giftFrom.textContent = `✦ BY ${(extras.watermark || "Govind").toUpperCase()} ✦`;
+          if (giftFrom) giftFrom.textContent = WATERMARK_TEXT;
 
           if (giftOverlay) {
             giftOverlay.hidden = false;

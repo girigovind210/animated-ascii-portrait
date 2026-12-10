@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Animated ASCII Portrait — Govind</title>
+  <title>Animated ASCII Portrait — @govind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,7 +14,7 @@
 
   <!-- Shown only when no photo is embedded or shared yet -->
   <div id="welcome" hidden>
-    <div class="welcome-badge">✦ GOVIND STUDIO ✦</div>
+    <div class="welcome-badge">@govind</div>
     <h1>Animated ASCII Portrait</h1>
     <p>Turn any photo into a living, glowing portrait with music, emoji captions, and shareable animation.<br />
        Your photo stays on your device — share anytime via a single link or video.</p>
@@ -125,18 +128,6 @@
           <div class="hint">Public MP3 URLs also travel inside Share Links!</div>
         </div>
         <div id="custom-song-tag" class="hint" hidden></div>
-      </div>
-
-      <div class="sec">
-        <div class="sec-title">Watermark</div>
-        <div class="row-2">
-          <input id="inp-watermark" type="text" maxlength="28" value="Govind" placeholder="Govind" />
-          <select id="sel-watermark-style">
-            <option value="badge">✦ GOVIND</option>
-            <option value="signature">Made by Govind</option>
-            <option value="minimal">© Govind</option>
-          </select>
-        </div>
       </div>
 
       <div class="sec">

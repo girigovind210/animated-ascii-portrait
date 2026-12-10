@@ -113,8 +113,7 @@
       em: state.emojisEnabled !== false ? 1 : 0,
       m: state.songId || "birthday",
       mu: state.customAudioUrl || "",
-      w: state.watermark ?? "Govind",
-      ws: state.watermarkStyle || "badge",
+      w: "@govind",
       t: state.theme || "dark",
     };
 
