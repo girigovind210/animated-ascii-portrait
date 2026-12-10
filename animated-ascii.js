@@ -1238,10 +1238,10 @@
       showToast("Load a photo first to create a share link.", 3500);
       return;
     }
-    showToast("Creating animated share link...");
+    showToast("Creating short share link...");
     try {
       const shareSongId = extras.songId === "custom" && !extras.customAudioUrl ? "birthday" : extras.songId;
-      const url = await window.ShareCodec.encode({
+      const longUrl = await window.ShareCodec.encode({
         settings,
         caption: extras.caption,
         captionStyle: extras.captionStyle,
@@ -1251,6 +1251,9 @@
         customAudioUrl: extras.customAudioUrl,
         theme,
       }, image);
+
+      const shortUrl = window.ShareCodec.shortenUrl ? await window.ShareCodec.shortenUrl(longUrl) : null;
+      const url = shortUrl || longUrl;
 
       let copied = false;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1271,7 +1274,7 @@
         ? "<br/><i>Note: Local MP3 files can't fit in a URL, so the link uses Happy Birthday synth. Use Record Video to export with your local MP3!</i>"
         : "";
       const fileProtoNote = window.location.protocol === "file:"
-        ? "<br/><i>Tip: You're running locally (file://). Host this folder on GitHub Pages / Netlify / Vercel so friends can open the link on any device!</i>"
+        ? "<br/><i>Tip: You're running locally (file://). Open the GitHub Pages link so friends get a short HTTPS link!</i>"
         : "";
 
       if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
@@ -1280,10 +1283,10 @@
         } catch (_) {}
       }
 
+      const sizeNote = shortUrl ? "Short Link" : `${Math.round(url.length / 1024 * 10) / 10} KB`;
       showToast(
-        `${copied ? "✅ <b>Shareable animated link copied!</b>" : "🔗 <b>Shareable animated link ready:</b>"}` +
-        ` (${Math.round(url.length / 1024 * 10) / 10} KB)` +
-        `${localAudioNote}${fileProtoNote}<pre>${url}</pre><i>Anyone with this link sees the full animation, caption, emojis, music & watermark. Click outside to close.</i>`,
+        `${copied ? "✅ <b>Short share link copied!</b>" : "🔗 <b>Share link ready:</b>"} (${sizeNote})` +
+        `${localAudioNote}${fileProtoNote}<pre>${url}</pre><i>Anyone with this link sees the full animation, caption, emojis, music & @govind watermark. Click outside to close.</i>`,
         14000
       );
     } catch (err) {
