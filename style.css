@@ -308,6 +308,37 @@ body[data-theme="paper"] { background: #f2f2f2; }
 .row-audio .mini-btn { min-width: 78px; }
 .row-audio input[type="range"] { flex: 1; accent-color: #ffd479; }
 
+.song-search-row { display: flex; gap: 6px; }
+.song-search-row input { flex: 1; }
+.song-search-row .mini-btn { min-width: 54px; }
+.song-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.45);
+}
+.song-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f0f0f4;
+  text-align: left;
+  cursor: pointer;
+  font: 500 11.5px/1.25 "Space Grotesk", "Trebuchet MS", sans-serif;
+}
+.song-item:hover { background: rgba(255, 212, 121, 0.18); }
+.song-item small { font-size: 10px; color: #9c9ca8; }
+
 .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .hint { font-size: 11px; color: #9a9aa6; line-height: 1.4; }
 

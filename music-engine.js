@@ -103,8 +103,9 @@
   let trackId = "birthday"; // "birthday" | "romantic" | "party" | "ambient" | "custom" | "none"
   let customSrc = "";
   let customLabel = "";
-  let audioEl = null;
-  let mediaSource = null;
+  let corsAudioEl = null;
+  let plainAudioEl = null;
+  let activeAudioEl = null;
   let mediaSourceConnected = false;
 
   let playing = false;
@@ -275,44 +276,46 @@
   }
 
   function stopCustomAudio() {
-    if (audioEl) {
-      audioEl.pause();
-    }
+    if (corsAudioEl) corsAudioEl.pause();
+    if (plainAudioEl) plainAudioEl.pause();
+    activeAudioEl = null;
   }
 
-  function attachAudioElement(src) {
+  function ensureCorsAudio(src) {
     ensureContext();
-    if (!audioEl) {
-      audioEl = document.createElement("audio");
-      audioEl.loop = true;
-      audioEl.preload = "auto";
-      audioEl.crossOrigin = "anonymous";
-      audioEl.addEventListener("ended", () => {
-        if (!audioEl.loop) { playing = false; notify(); }
-      });
-      audioEl.addEventListener("error", () => {
-        // Retry without crossOrigin if a remote MP3 host lacks CORS headers
-        if (audioEl.crossOrigin && audioEl.src && !audioEl.src.startsWith("blob:") && !audioEl.src.startsWith("data:")) {
-          audioEl.removeAttribute("crossorigin");
-          audioEl.load();
-          if (playing) audioEl.play().catch(() => {});
-        }
+    if (!corsAudioEl) {
+      corsAudioEl = document.createElement("audio");
+      corsAudioEl.loop = true;
+      corsAudioEl.preload = "auto";
+      corsAudioEl.crossOrigin = "anonymous";
+      corsAudioEl.addEventListener("ended", () => {
+        if (!corsAudioEl.loop && activeAudioEl === corsAudioEl) { playing = false; notify(); }
       });
     }
-    if (audioEl.src !== src) {
-      if (!src.startsWith("blob:") && !src.startsWith("data:")) audioEl.crossOrigin = "anonymous";
-      audioEl.src = src;
-    }
-    audioEl.volume = volume;
+    if (corsAudioEl.src !== src) corsAudioEl.src = src;
+    corsAudioEl.volume = volume;
     if (ac && !mediaSourceConnected && ac.createMediaElementSource) {
       try {
-        mediaSource = ac.createMediaElementSource(audioEl);
-        mediaSource.connect(master);
+        const node = ac.createMediaElementSource(corsAudioEl);
+        node.connect(master);
         mediaSourceConnected = true;
-      } catch (_) {
-        // If CORS prevents MediaElementAudioSourceNode, audioEl still plays via speakers
-      }
+      } catch (_) {}
     }
+    return corsAudioEl;
+  }
+
+  function ensurePlainAudio(src) {
+    if (!plainAudioEl) {
+      plainAudioEl = document.createElement("audio");
+      plainAudioEl.loop = true;
+      plainAudioEl.preload = "auto";
+      plainAudioEl.addEventListener("ended", () => {
+        if (!plainAudioEl.loop && activeAudioEl === plainAudioEl) { playing = false; notify(); }
+      });
+    }
+    if (plainAudioEl.src !== src) plainAudioEl.src = src;
+    plainAudioEl.volume = volume;
+    return plainAudioEl;
   }
 
   async function play() {
@@ -330,12 +333,21 @@
     stopCustomAudio();
 
     if (trackId === "custom" && customSrc) {
-      attachAudioElement(customSrc);
       try {
-        await audioEl.play();
+        const el = ensureCorsAudio(customSrc);
+        activeAudioEl = el;
+        await el.play();
         playing = true;
       } catch (_) {
-        playing = false;
+        // Fallback if remote server blocks CORS (plays directly via speakers)
+        try {
+          const el2 = ensurePlainAudio(customSrc);
+          activeAudioEl = el2;
+          await el2.play();
+          playing = true;
+        } catch (__) {
+          playing = false;
+        }
       }
       notify();
       return playing;
@@ -386,7 +398,8 @@
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, Number(v)));
     if (master && ac) master.gain.setTargetAtTime(volume, ac.currentTime, 0.03);
-    if (audioEl) audioEl.volume = volume;
+    if (corsAudioEl) corsAudioEl.volume = volume;
+    if (plainAudioEl) plainAudioEl.volume = volume;
   }
 
   function getEnergy() {

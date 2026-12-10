@@ -1130,6 +1130,55 @@
     });
   }
 
+  const inpSongSearch = document.getElementById("inp-song-search");
+  const btnSongSearch = document.getElementById("btn-song-search");
+  const songResults = document.getElementById("song-results");
+
+  async function searchSongs() {
+    if (!inpSongSearch || !songResults) return;
+    const q = inpSongSearch.value.trim();
+    if (!q) return;
+    songResults.hidden = false;
+    songResults.innerHTML = `<div class="hint" style="padding:6px;">Searching "${q.replace(/</g, "&lt;")}"...</div>`;
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=6`);
+      const data = await res.json();
+      const tracks = (data.results || []).filter((t) => t.previewUrl);
+      if (!tracks.length) {
+        songResults.innerHTML = `<div class="hint" style="padding:6px;">No playable previews found. Try another song name.</div>`;
+        return;
+      }
+      songResults.innerHTML = "";
+      for (const tr of tracks) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "song-item";
+        btn.innerHTML = `<span>🎵 ${tr.trackName.replace(/</g, "&lt;")}</span><small>${tr.artistName.replace(/</g, "&lt;")}</small>`;
+        btn.addEventListener("click", () => {
+          extras.songId = "custom";
+          extras.customAudioUrl = tr.previewUrl;
+          saveExtras();
+          if (inpAudioUrl) inpAudioUrl.value = tr.previewUrl;
+          if (customSongTag) {
+            customSongTag.hidden = false;
+            customSongTag.textContent = `✅ Linked Song: ${tr.trackName} — ${tr.artistName} (travels in Share Link!)`;
+          }
+          if (window.AsciiMusic) {
+            window.AsciiMusic.setCustomAudio(tr.previewUrl, tr.trackName);
+            window.AsciiMusic.play();
+          }
+          syncStudioUI();
+          songResults.hidden = true;
+        });
+        songResults.appendChild(btn);
+      }
+    } catch (_) {
+      songResults.innerHTML = `<div class="hint" style="padding:6px;">Search unavailable offline. Use built-in songs or Audio URL.</div>`;
+    }
+  }
+  if (btnSongSearch) btnSongSearch.addEventListener("click", searchSongs);
+  if (inpSongSearch) inpSongSearch.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchSongs(); } });
+
   if (selSong) {
     selSong.addEventListener("change", () => {
       extras.songId = selSong.value;
@@ -1162,7 +1211,7 @@
       window.AsciiMusic.play();
       if (customSongTag) {
         customSongTag.hidden = false;
-        customSongTag.textContent = `Loaded: ${f.name} (works locally & in Video export; use Audio URL or built-in song for Share Links)`;
+        customSongTag.textContent = `⚠️ Local file (${f.name}) plays only on your device & in 🎬 Video export. To send a real song in Share Link, use 🔍 Search Song above!`;
       }
     });
   }
@@ -1178,6 +1227,10 @@
       extras.songId = "custom";
       extras.customAudioUrl = url;
       saveExtras();
+      if (customSongTag) {
+        customSongTag.hidden = false;
+        customSongTag.textContent = `✅ Linked Audio URL (travels in Share Link!)`;
+      }
       window.AsciiMusic.setCustomAudio(url, "Linked Audio");
       syncStudioUI();
       window.AsciiMusic.play();
@@ -1233,7 +1286,7 @@
       }
 
       const localAudioNote = extras.songId === "custom" && !extras.customAudioUrl
-        ? "<br/><i>Note: Local MP3 files can't fit in a URL, so the link uses Happy Birthday synth. Use Record Video to export with your local MP3!</i>"
+        ? "<br/><b>⚠️ Note:</b> Local MP3 files from phone storage cannot travel inside a URL, so this link uses Happy Birthday synth. To send a real song inside the link, use <b>🔍 Search Song</b> or <b>🔗 Audio URL</b> (or use <b>🎬 Video</b>)!"
         : "";
       const fileProtoNote = window.location.protocol === "file:"
         ? "<br/><i>Tip: You're running locally (file://). Open the GitHub Pages link so friends get a short HTTPS link!</i>"
