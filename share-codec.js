@@ -139,6 +139,7 @@
       s: roundSettings(state.settings),
       c: state.caption || "",
       cs: state.captionStyle || "gold",
+      cf: state.captionFont || "editorial",
       cp: state.captionPos || "bottom",
       em: state.emojisEnabled !== false ? 1 : 0,
       m: state.songId || "birthday",

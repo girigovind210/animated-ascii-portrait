@@ -45,6 +45,7 @@
   const defaultExtras = Object.assign({
     caption: "🎂 Happy Birthday! 🎉✨",
     captionStyle: "gold",
+    captionFont: "editorial",
     captionPos: "bottom",
     emojisEnabled: true,
     songId: "birthday",
@@ -790,17 +791,28 @@
   }
 
   // Cached caption state so 60fps frames don't re-run Intl.Segmenter, measureText, or shadowBlur
-  const CAPTION_FONT = '"Playfair Display", Georgia, "Times New Roman", serif';
+  const CAPTION_FONTS = {
+    editorial: (sz) => `italic 700 ${sz}px "Playfair Display", Georgia, "Times New Roman", serif`,
+    script:    (sz) => `700 ${Math.round(sz * 1.15)}px "Dancing Script", "Brush Script MT", cursive`,
+    royal:     (sz) => `700 ${Math.round(sz * 0.92)}px "Cinzel", Georgia, serif`,
+    mono:      (sz) => `600 ${Math.round(sz * 0.9)}px "JetBrains Mono", "Courier New", monospace`,
+  };
+  const getCaptionFont = (sz) => (CAPTION_FONTS[extras.captionFont] || CAPTION_FONTS.editorial)(sz);
   const WM_FONT = '"JetBrains Mono", "Courier New", ui-monospace, monospace';
   let captionMetaKey = "";
-  let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 15, padX: 14, textMaxW: 200 };
+  let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 14, padX: 13, textMaxW: 200 };
   let captionStaticKey = "";
   let captionStaticCanvas = null;
   let captionStaticW = 0;
   let captionStaticH = 0;
 
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
+  if (document.fonts && document.fonts.load) {
+    Promise.all([
+      document.fonts.load('italic 700 15px "Playfair Display"'),
+      document.fonts.load('700 17px "Dancing Script"'),
+      document.fonts.load('700 14px "Cinzel"'),
+      document.fonts.load('600 10px "JetBrains Mono"'),
+    ]).then(() => {
       captionMetaKey = "";
       captionStaticKey = "";
       wmKey = "";
@@ -808,17 +820,18 @@
   }
 
   function ensureCaptionMeta(raw, W, H, eqSpace) {
-    const fontSize = clamp(Math.round(Math.min(W * 0.022, H * 0.025)), 13, 18);
-    const key = `${raw}|${fontSize}|${W}|${eqSpace}`;
+    const fontSize = clamp(Math.round(Math.min(W * 0.02, H * 0.022)), 12, 16);
+    const fontKey = extras.captionFont || "editorial";
+    const key = `${raw}|${fontSize}|${fontKey}|${W}|${eqSpace}`;
     if (key === captionMetaKey) return captionMeta;
     captionMetaKey = key;
     const graphemes = splitGraphemes(raw);
-    const maxBoxW = Math.min(W - 36, 560);
+    const maxBoxW = Math.min(W - 36, 520);
     ctx.save();
-    ctx.font = `italic 700 ${fontSize}px ${CAPTION_FONT}`;
+    ctx.font = getCaptionFont(fontSize);
     const metrics = ctx.measureText(raw);
     ctx.restore();
-    const padX = clamp(fontSize * 0.9, 13, 18);
+    const padX = clamp(fontSize * 0.9, 12, 16);
     const boxW = Math.min(maxBoxW, metrics.width + padX * 2 + eqSpace);
     const boxH = fontSize * 1.85;
     captionMeta = { graphemes, boxW, boxH, fontSize, padX, textMaxW: boxW - padX * 2 - eqSpace };
@@ -827,7 +840,8 @@
 
   function ensureCaptionStatic(raw, meta, dark, eqSpace) {
     const style = extras.captionStyle || "gold";
-    const key = `${raw}|${meta.boxW}|${meta.boxH}|${style}|${dark ? 1 : 0}|${eqSpace}`;
+    const fontKey = extras.captionFont || "editorial";
+    const key = `${raw}|${meta.boxW}|${meta.boxH}|${style}|${fontKey}|${dark ? 1 : 0}|${eqSpace}`;
     if (key === captionStaticKey && captionStaticCanvas) return captionStaticCanvas;
     captionStaticKey = key;
 
@@ -878,7 +892,7 @@
       grad.addColorStop(1, themeCfg.b);
     }
 
-    cctx.font = `italic 700 ${meta.fontSize}px ${CAPTION_FONT}`;
+    cctx.font = getCaptionFont(meta.fontSize);
     cctx.textAlign = "center";
     cctx.textBaseline = "middle";
     cctx.fillStyle = grad;
@@ -954,7 +968,7 @@
         grad.addColorStop(1, themeCfg.b);
       }
 
-      ctx.font = `italic 700 ${meta.fontSize}px ${CAPTION_FONT}`;
+      ctx.font = getCaptionFont(meta.fontSize);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = grad;
@@ -986,7 +1000,7 @@
     if (key === wmKey && wmCanvas) return wmCanvas;
     wmKey = key;
 
-    const fontSize = small ? 9.5 : 10.5;
+    const fontSize = small ? 8.5 : 9.5;
     const font = `600 ${fontSize}px ${WM_FONT}`;
 
     if (!wmCanvas) wmCanvas = document.createElement("canvas");
@@ -1088,6 +1102,7 @@
 
   const inpCaption = document.getElementById("inp-caption");
   const selCaptionStyle = document.getElementById("sel-caption-style");
+  const selCaptionFont = document.getElementById("sel-caption-font");
   const selCaptionPos = document.getElementById("sel-caption-pos");
   const chkEmojis = document.getElementById("chk-emojis");
   const selSong = document.getElementById("sel-song");
@@ -1116,6 +1131,7 @@
   function syncStudioUI() {
     if (inpCaption) inpCaption.value = extras.caption || "";
     if (selCaptionStyle) selCaptionStyle.value = extras.captionStyle || "gold";
+    if (selCaptionFont) selCaptionFont.value = extras.captionFont || "editorial";
     if (selCaptionPos) selCaptionPos.value = extras.captionPos || "bottom";
     if (chkEmojis) chkEmojis.checked = extras.emojisEnabled !== false;
     if (selSong) {
@@ -1151,6 +1167,7 @@
 
   if (inpCaption) inpCaption.addEventListener("input", () => { extras.caption = inpCaption.value; saveExtras(); });
   if (selCaptionStyle) selCaptionStyle.addEventListener("change", () => { extras.captionStyle = selCaptionStyle.value; saveExtras(); });
+  if (selCaptionFont) selCaptionFont.addEventListener("change", () => { extras.captionFont = selCaptionFont.value; saveExtras(); });
   if (selCaptionPos) selCaptionPos.addEventListener("change", () => { extras.captionPos = selCaptionPos.value; saveExtras(); });
   if (chkEmojis) chkEmojis.addEventListener("change", () => { extras.emojisEnabled = chkEmojis.checked; saveExtras(); });
 
@@ -1245,6 +1262,7 @@
         settings,
         caption: extras.caption,
         captionStyle: extras.captionStyle,
+        captionFont: extras.captionFont,
         captionPos: extras.captionPos,
         emojisEnabled: extras.emojisEnabled,
         songId: shareSongId,
@@ -1483,6 +1501,7 @@
           extras = Object.assign({}, defaultExtras, {
             caption: data.c ?? defaultExtras.caption,
             captionStyle: data.cs || "gold",
+            captionFont: data.cf || "editorial",
             captionPos: data.cp || "bottom",
             emojisEnabled: data.em !== 0,
             songId: data.m || "birthday",

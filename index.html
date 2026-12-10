@@ -6,8 +6,8 @@
   <title>Animated ASCII Portrait — @govind</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Dancing+Script:wght@700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
@@ -90,17 +90,28 @@
             </select>
           </label>
           <label class="field">
+            <span>Font Style</span>
+            <select id="sel-caption-font">
+              <option value="editorial">Editorial Italic</option>
+              <option value="script">Calligraphy ✨</option>
+              <option value="royal">Royal Serif</option>
+              <option value="mono">Cyber Mono</option>
+            </select>
+          </label>
+        </div>
+        <div class="row-2">
+          <label class="field">
             <span>Position</span>
             <select id="sel-caption-pos">
               <option value="bottom">Bottom</option>
               <option value="top">Top</option>
             </select>
           </label>
+          <label class="toggle-row" style="align-self:end; padding-bottom:6px;">
+            <input id="chk-emojis" type="checkbox" checked />
+            <span>Emojis ✨</span>
+          </label>
         </div>
-        <label class="toggle-row">
-          <input id="chk-emojis" type="checkbox" checked />
-          <span>Floating Emoji Particles ✨</span>
-        </label>
       </div>
 
       <div class="sec">
@@ -149,11 +160,11 @@
 
   <div id="toast" hidden></div>
 
-  <script src="portrait.js"></script>
+  <script src="portrait.js?v=4"></script>
   <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="music-engine.js"></script>
-  <script src="share-codec.js"></script>
-  <script src="animated-ascii.js"></script>
+  <script src="music-engine.js?v=4"></script>
+  <script src="share-codec.js?v=4"></script>
+  <script src="animated-ascii.js?v=4"></script>
 </body>
 </html>
