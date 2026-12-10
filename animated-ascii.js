@@ -727,42 +727,156 @@
     return ["🎂", "🎉", "✨", "🎈", "🥳"];
   }
 
-  // Floating celebration emojis and starlight sparkles framing the portrait
+  // Floating celebration emojis and starlight sparkles (pre-rendered sprites for 60fps smoothness)
+  let emojiCacheKey = "";
+  let emojiSprites = [];
+  let sparkleSprite = null;
+
+  function makeGlyphSprite(glyph, size, color, glowColor) {
+    const pad = 16;
+    const dim = Math.ceil(size + pad * 2);
+    const c = document.createElement("canvas");
+    c.width = dim * 2;
+    c.height = dim * 2;
+    const g = c.getContext("2d");
+    g.scale(2, 2);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    if (color) g.fillStyle = color;
+    g.shadowColor = glowColor;
+    g.shadowBlur = 10;
+    g.font = color
+      ? `${size}px "Segoe UI Symbol", sans-serif`
+      : `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    g.fillText(glyph, dim / 2, dim / 2);
+    return { canvas: c, dim };
+  }
+
+  function ensureEmojiSprites() {
+    const key = `${extras.caption || ""}|${extras.captionStyle || "gold"}`;
+    if (key === emojiCacheKey && emojiSprites.length) return;
+    emojiCacheKey = key;
+    const palette = CAPTION_THEMES[extras.captionStyle] || CAPTION_THEMES.gold;
+    const list = extractCaptionEmojis(extras.caption || "");
+    emojiSprites = list.map((em) => makeGlyphSprite(em, 26, null, palette.glow));
+    sparkleSprite = makeGlyphSprite("✦", 20, palette.a, palette.glow);
+  }
+
   function drawEmojiCelebration(t, motion, W, H, dark, energy) {
     if (!extras.emojisEnabled) return;
     const appear = smooth(0.8, 2.2, t);
     if (appear <= 0.01) return;
 
-    const palette = CAPTION_THEMES[extras.captionStyle] || CAPTION_THEMES.gold;
-    const list = extractCaptionEmojis(extras.caption || "");
+    ensureEmojiSprites();
     const tm = t * (motion || 0.25);
 
     ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (const p of emojiParticles) {
-      const yProg = (1 - ((p.y + tm * p.speed) % 1));
-      const x = p.x * W + Math.sin(tm * p.sway + p.phase) * 18;
+    for (let i = 0; i < 16; i++) {
+      const p = emojiParticles[i];
+      const yProg = 1 - ((p.y + tm * p.speed) % 1);
+      const x = p.x * W + Math.sin(tm * p.sway + p.phase) * 16;
       const y = yProg * (H * 0.92) + H * 0.04;
       const edgeFade = smooth(0, 0.14, yProg) * (1 - smooth(0.82, 1, yProg));
       const twinkle = 0.65 + 0.35 * Math.sin(t * 2.6 + p.phase);
-      const scale = 1 + energy * 0.18;
+      const scale = (p.size / 26) * (1 + energy * 0.14);
 
       ctx.globalAlpha = appear * edgeFade * twinkle * (p.sparkle ? 0.72 : 0.82);
-      if (p.sparkle) {
-        ctx.fillStyle = palette.a;
-        ctx.shadowColor = palette.glow;
-        ctx.shadowBlur = 10 + energy * 12;
-        ctx.font = `${Math.round(p.size * 0.85 * scale)}px "Segoe UI Symbol", sans-serif`;
-        ctx.fillText("✦", x, y);
-      } else {
-        ctx.shadowColor = palette.glow;
-        ctx.shadowBlur = 8 + energy * 10;
-        ctx.font = `${Math.round(p.size * scale)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-        ctx.fillText(list[p.idx % list.length], x, y);
-      }
+      const sp = p.sparkle ? sparkleSprite : emojiSprites[p.idx % emojiSprites.length];
+      if (!sp) continue;
+      const drawDim = sp.dim * scale;
+      ctx.drawImage(sp.canvas, x - drawDim / 2, y - drawDim / 2, drawDim, drawDim);
     }
     ctx.restore();
+  }
+
+  // Cached caption state so 60fps frames don't re-run Intl.Segmenter, measureText, or shadowBlur
+  let captionMetaKey = "";
+  let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 20, padX: 20, textMaxW: 200 };
+  let captionStaticKey = "";
+  let captionStaticCanvas = null;
+  let captionStaticW = 0;
+  let captionStaticH = 0;
+
+  function ensureCaptionMeta(raw, W, H, eqSpace) {
+    const fontSize = clamp(Math.round(Math.min(W * 0.032, H * 0.036)), 16, 28);
+    const key = `${raw}|${fontSize}|${W}|${eqSpace}`;
+    if (key === captionMetaKey) return captionMeta;
+    captionMetaKey = key;
+    const graphemes = splitGraphemes(raw);
+    const maxBoxW = Math.min(W - 36, 700);
+    ctx.save();
+    ctx.font = `700 ${fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+    const metrics = ctx.measureText(raw);
+    ctx.restore();
+    const padX = clamp(fontSize * 0.95, 16, 26);
+    const boxW = Math.min(maxBoxW, metrics.width + padX * 2 + eqSpace);
+    const boxH = fontSize * 1.95;
+    captionMeta = { graphemes, boxW, boxH, fontSize, padX, textMaxW: boxW - padX * 2 - eqSpace };
+    return captionMeta;
+  }
+
+  function ensureCaptionStatic(raw, meta, dark, eqSpace) {
+    const style = extras.captionStyle || "gold";
+    const key = `${raw}|${meta.boxW}|${meta.boxH}|${style}|${dark ? 1 : 0}|${eqSpace}`;
+    if (key === captionStaticKey && captionStaticCanvas) return captionStaticCanvas;
+    captionStaticKey = key;
+
+    const pad = 22;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.ceil(meta.boxW + pad * 2);
+    const ch = Math.ceil(meta.boxH + pad * 2);
+    if (!captionStaticCanvas) captionStaticCanvas = document.createElement("canvas");
+    captionStaticCanvas.width = cw * dpr;
+    captionStaticCanvas.height = ch * dpr;
+    captionStaticW = cw;
+    captionStaticH = ch;
+
+    const cctx = captionStaticCanvas.getContext("2d");
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const themeCfg = CAPTION_THEMES[style] || CAPTION_THEMES.gold;
+    const bx = pad, by = pad, bw = meta.boxW, bh = meta.boxH;
+
+    // Pill backdrop + baked glow (paid only once!)
+    const rad = Math.min(bh / 2, bw / 2);
+    cctx.beginPath();
+    cctx.moveTo(bx + rad, by);
+    cctx.arcTo(bx + bw, by, bx + bw, by + bh, rad);
+    cctx.arcTo(bx + bw, by + bh, bx, by + bh, rad);
+    cctx.arcTo(bx, by + bh, bx, by, rad);
+    cctx.arcTo(bx, by, bx + bw, by, rad);
+    cctx.closePath();
+    cctx.fillStyle = dark ? "rgba(10, 10, 16, 0.58)" : "rgba(255, 255, 255, 0.74)";
+    cctx.fill();
+
+    cctx.lineWidth = 1.25;
+    cctx.strokeStyle = themeCfg.border;
+    cctx.shadowColor = themeCfg.glow;
+    cctx.shadowBlur = 18;
+    cctx.stroke();
+
+    const grad = cctx.createLinearGradient(bx, by, bx + bw, by);
+    if (style === "rainbow") {
+      grad.addColorStop(0, dark ? "#ffd479" : "#c45b00");
+      grad.addColorStop(0.5, dark ? "#ff8fd8" : "#a81878");
+      grad.addColorStop(1, dark ? "#6ee7ff" : "#0072a3");
+    } else if (!dark) {
+      grad.addColorStop(0, "#1c1c24");
+      grad.addColorStop(1, "#3a2e46");
+    } else {
+      grad.addColorStop(0, themeCfg.a);
+      grad.addColorStop(0.5, "#ffffff");
+      grad.addColorStop(1, themeCfg.b);
+    }
+
+    cctx.font = `700 ${meta.fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+    cctx.textAlign = "center";
+    cctx.textBaseline = "middle";
+    cctx.fillStyle = grad;
+    cctx.shadowColor = themeCfg.glow;
+    cctx.shadowBlur = dark ? 14 : 3;
+    cctx.fillText(raw, cw / 2 - eqSpace * 0.25, ch / 2 + 1, meta.textMaxW);
+
+    return captionStaticCanvas;
   }
 
   // Cinematic glowing caption banner with ASCII-decode entrance & music-reactive pulse
@@ -773,82 +887,74 @@
     const appear = smooth(1.0, 2.1, t);
     if (appear <= 0.01) return;
 
-    const graphemes = splitGraphemes(raw);
-    const decodeProg = clamp((t - 1.0) / 1.4, 0, 1);
-    const shownCount = Math.max(1, Math.ceil(decodeProg * graphemes.length));
-    let display = "";
-    for (let i = 0; i < shownCount; i++) {
-      const g = graphemes[i];
-      if (i === shownCount - 1 && decodeProg < 1 && !/\s/.test(g) && g.length === 1) {
-        display += SCRAMBLE[Math.floor(t * 24 + i) % SCRAMBLE.length];
-      } else {
-        display += g;
-      }
-    }
-
+    const playingMusic = window.AsciiMusic && window.AsciiMusic.isPlaying();
+    const eqSpace = playingMusic ? 24 : 0;
+    const meta = ensureCaptionMeta(raw, W, H, eqSpace);
     const themeCfg = CAPTION_THEMES[extras.captionStyle] || CAPTION_THEMES.gold;
     const isTop = extras.captionPos === "top";
-    const fontSize = clamp(Math.round(Math.min(W * 0.032, H * 0.036)), 16, 28);
-    const maxBoxW = Math.min(W - 36, 700);
-
-    ctx.save();
-    ctx.font = `700 ${fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
-    const metrics = ctx.measureText(raw);
-    const eqSpace = window.AsciiMusic && window.AsciiMusic.isPlaying() ? 24 : 0;
-    const padX = clamp(fontSize * 0.95, 16, 26);
-    const boxW = Math.min(maxBoxW, metrics.width + padX * 2 + eqSpace);
-    const boxH = fontSize * 1.95;
-
-    // Fit long captions cleanly inside maxBoxW
-    const textMaxW = boxW - padX * 2 - eqSpace;
     const slide = (1 - easeOut(appear)) * (isTop ? -14 : 14);
     const cx = W / 2;
     const cy = (isTop ? Math.max(66, H * 0.1) : H - Math.max(54, H * 0.085)) + slide;
-    const bx = cx - boxW / 2;
-    const by = cy - boxH / 2;
+    const bx = cx - meta.boxW / 2;
+    const by = cy - meta.boxH / 2;
 
+    const decodeProg = clamp((t - 1.0) / 1.4, 0, 1);
+
+    ctx.save();
     ctx.globalAlpha = appear;
 
-    // Glassmorphic backdrop pill
-    drawRoundedRect(bx, by, boxW, boxH, boxH / 2);
-    ctx.fillStyle = dark ? "rgba(10, 10, 16, 0.56)" : "rgba(255, 255, 255, 0.72)";
-    ctx.fill();
-
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = themeCfg.border;
-    ctx.shadowColor = themeCfg.glow;
-    ctx.shadowBlur = 16 + energy * 18;
-    ctx.stroke();
-
-    // Animated shimmer gradient for text
-    const grad = ctx.createLinearGradient(bx, by, bx + boxW, by);
-    if (extras.captionStyle === "rainbow") {
-      const shift = (t * 0.18) % 1;
-      grad.addColorStop(0, `hsl(${(shift * 360) % 360}, 95%, ${dark ? 78 : 42}%)`);
-      grad.addColorStop(0.5, `hsl(${(shift * 360 + 110) % 360}, 95%, ${dark ? 78 : 42}%)`);
-      grad.addColorStop(1, `hsl(${(shift * 360 + 220) % 360}, 95%, ${dark ? 78 : 42}%)`);
-    } else if (!dark) {
-      grad.addColorStop(0, "#1c1c24");
-      grad.addColorStop(1, "#3a2e46");
+    if (decodeProg >= 1 && extras.captionStyle !== "rainbow") {
+      // Fast single-blit cached glowing caption!
+      const sprite = ensureCaptionStatic(raw, meta, dark, eqSpace);
+      const pad = 22;
+      ctx.drawImage(sprite, bx - pad, by - pad, captionStaticW, captionStaticH);
     } else {
-      const shimmer = 0.5 + 0.5 * Math.sin(t * 1.8);
-      grad.addColorStop(0, themeCfg.a);
-      grad.addColorStop(clamp(0.2 + shimmer * 0.6, 0.1, 0.9), "#ffffff");
-      grad.addColorStop(1, themeCfg.b);
-    }
+      // Decoding animation or dynamic rainbow shimmer (zero shadowBlur for 60fps!)
+      const graphemes = meta.graphemes;
+      const shownCount = Math.max(1, Math.ceil(decodeProg * graphemes.length));
+      let display = "";
+      for (let i = 0; i < shownCount; i++) {
+        const g = graphemes[i];
+        if (i === shownCount - 1 && decodeProg < 1 && !/\s/.test(g) && g.length === 1) {
+          display += SCRAMBLE[Math.floor(t * 24 + i) % SCRAMBLE.length];
+        } else {
+          display += g;
+        }
+      }
 
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = grad;
-    ctx.shadowColor = themeCfg.glow;
-    ctx.shadowBlur = dark ? (12 + energy * 14) : 4;
-    ctx.fillText(display, cx - eqSpace * 0.25, cy + 1, textMaxW);
+      drawRoundedRect(bx, by, meta.boxW, meta.boxH, meta.boxH / 2);
+      ctx.fillStyle = dark ? "rgba(10, 10, 16, 0.58)" : "rgba(255, 255, 255, 0.74)";
+      ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = themeCfg.border;
+      ctx.stroke();
+
+      const grad = ctx.createLinearGradient(bx, by, bx + meta.boxW, by);
+      if (extras.captionStyle === "rainbow") {
+        const shift = (t * 0.18) % 1;
+        grad.addColorStop(0, `hsl(${(shift * 360) % 360}, 95%, ${dark ? 78 : 42}%)`);
+        grad.addColorStop(0.5, `hsl(${(shift * 360 + 110) % 360}, 95%, ${dark ? 78 : 42}%)`);
+        grad.addColorStop(1, `hsl(${(shift * 360 + 220) % 360}, 95%, ${dark ? 78 : 42}%)`);
+      } else if (!dark) {
+        grad.addColorStop(0, "#1c1c24");
+        grad.addColorStop(1, "#3a2e46");
+      } else {
+        grad.addColorStop(0, themeCfg.a);
+        grad.addColorStop(0.5, "#ffffff");
+        grad.addColorStop(1, themeCfg.b);
+      }
+
+      ctx.font = `700 ${meta.fontSize}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = grad;
+      ctx.fillText(display, cx - eqSpace * 0.25, cy + 1, meta.textMaxW);
+    }
 
     // Subtle music-reactive equalizer bars inside the right edge of the pill
     if (eqSpace > 0) {
-      ctx.shadowBlur = 6;
       ctx.fillStyle = themeCfg.a;
-      const ex = bx + boxW - padX * 0.85 - 12;
+      const ex = bx + meta.boxW - meta.padX * 0.85 - 12;
       for (let b = 0; b < 3; b++) {
         const barH = 4 + (0.35 + 0.65 * Math.abs(Math.sin(t * 7 + b * 1.4))) * (8 + energy * 10);
         ctx.fillRect(ex + b * 4.5, cy - barH / 2, 2.5, barH);
@@ -858,8 +964,74 @@
     ctx.restore();
   }
 
-  // Classy "Govind" Watermark in the bottom-right corner
-  function drawWatermark(t, W, H, dark, energy) {
+  // Classy "Govind" Watermark in the bottom-right corner (cached sprite for 60fps smoothness)
+  let wmKey = "";
+  let wmCanvas = null;
+  let wmW = 0;
+  let wmH = 0;
+  let wmPad = 14;
+
+  function ensureWatermarkSprite(raw, style, dark, small) {
+    const key = `${raw}|${style}|${dark ? 1 : 0}|${small ? 1 : 0}`;
+    if (key === wmKey && wmCanvas) return wmCanvas;
+    wmKey = key;
+
+    const label = style === "badge"
+      ? `✦ ${raw.toUpperCase()} ✦`
+      : style === "signature"
+        ? `Made by ${raw} ✨`
+        : `© ${raw}`;
+
+    const fontSize = small ? 11 : 12.5;
+    const font = style === "signature"
+      ? `italic 600 ${fontSize + 1}px Georgia, "Times New Roman", serif`
+      : `700 ${fontSize}px ui-monospace, Menlo, monospace`;
+
+    if (!wmCanvas) wmCanvas = document.createElement("canvas");
+    const wctx = wmCanvas.getContext("2d");
+    wctx.font = font;
+    const tw = wctx.measureText(label).width;
+    const bw = Math.ceil(tw + 24);
+    const bh = 26;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    wmW = bw + wmPad * 2;
+    wmH = bh + wmPad * 2;
+    wmCanvas.width = wmW * dpr;
+    wmCanvas.height = wmH * dpr;
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (style === "badge") {
+      const bx = wmPad, by = wmPad, rad = 13;
+      wctx.beginPath();
+      wctx.moveTo(bx + rad, by);
+      wctx.arcTo(bx + bw, by, bx + bw, by + bh, rad);
+      wctx.arcTo(bx + bw, by + bh, bx, by + bh, rad);
+      wctx.arcTo(bx, by + bh, bx, by, rad);
+      wctx.arcTo(bx, by, bx + bw, by, rad);
+      wctx.closePath();
+      wctx.fillStyle = dark ? "rgba(12, 12, 18, 0.62)" : "rgba(255, 255, 255, 0.74)";
+      wctx.fill();
+      wctx.lineWidth = 1;
+      wctx.strokeStyle = dark ? "rgba(255, 215, 130, 0.42)" : "rgba(40, 40, 50, 0.25)";
+      wctx.shadowColor = dark ? "rgba(255, 210, 120, 0.45)" : "rgba(0,0,0,0.1)";
+      wctx.shadowBlur = 10;
+      wctx.stroke();
+    }
+
+    wctx.font = font;
+    wctx.textAlign = "center";
+    wctx.textBaseline = "middle";
+    wctx.shadowColor = dark ? "rgba(255, 215, 130, 0.55)" : "transparent";
+    wctx.shadowBlur = dark ? 8 : 0;
+    wctx.fillStyle = style === "badge"
+      ? (dark ? "#ffe3a3" : "#1f1f28")
+      : (dark ? "rgba(240, 240, 248, 0.86)" : "rgba(24, 24, 30, 0.78)");
+    wctx.fillText(label, wmW / 2, wmH / 2 + 0.5);
+    return wmCanvas;
+  }
+
+  function drawWatermark(t, W, H, dark) {
     const raw = (extras.watermark || "").trim();
     if (!raw) return;
 
@@ -867,46 +1039,14 @@
     if (fade <= 0.01) return;
 
     const style = extras.watermarkStyle || "badge";
-    const label = style === "badge"
-      ? `✦ ${raw.toUpperCase()} ✦`
-      : style === "signature"
-        ? `Made by ${raw} ✨`
-        : `© ${raw}`;
+    const sprite = ensureWatermarkSprite(raw, style, dark, W < 540);
+    const margin = W < 540 ? 12 : 18;
+    const x = W - (wmW - wmPad) - margin;
+    const y = H - (wmH - wmPad) - margin;
 
     ctx.save();
-    ctx.globalAlpha = fade * (dark ? 0.88 : 0.82);
-    const fontSize = W < 540 ? 11 : 12.5;
-    ctx.font = style === "signature"
-      ? `italic 600 ${fontSize + 1}px Georgia, "Times New Roman", serif`
-      : `700 ${fontSize}px ui-monospace, Menlo, monospace`;
-
-    const padX = 12;
-    const tw = ctx.measureText(label).width;
-    const bw = tw + padX * 2;
-    const bh = 26;
-    const margin = W < 540 ? 12 : 18;
-    const bx = W - bw - margin;
-    const by = H - bh - margin;
-
-    if (style === "badge") {
-      drawRoundedRect(bx, by, bw, bh, 999);
-      ctx.fillStyle = dark ? "rgba(12, 12, 18, 0.58)" : "rgba(255, 255, 255, 0.72)";
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = dark ? "rgba(255, 215, 130, 0.42)" : "rgba(40, 40, 50, 0.25)";
-      ctx.shadowColor = dark ? "rgba(255, 210, 120, 0.45)" : "rgba(0,0,0,0.1)";
-      ctx.shadowBlur = 10 + energy * 8;
-      ctx.stroke();
-    }
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = dark ? "rgba(255, 215, 130, 0.55)" : "transparent";
-    ctx.shadowBlur = dark ? 8 : 0;
-    ctx.fillStyle = style === "badge"
-      ? (dark ? "#ffe3a3" : "#1f1f28")
-      : (dark ? "rgba(240, 240, 248, 0.86)" : "rgba(24, 24, 30, 0.78)");
-    ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+    ctx.globalAlpha = fade * (dark ? 0.9 : 0.84);
+    ctx.drawImage(sprite, x, y, wmW, wmH);
     ctx.restore();
   }
 
