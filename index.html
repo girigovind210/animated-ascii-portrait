@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Animated ASCII Portrait — Govind</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
+
+  <!-- Shown only when no photo is embedded or shared yet -->
+  <div id="welcome" hidden>
+    <div class="welcome-badge">✦ GOVIND STUDIO ✦</div>
+    <h1>Animated ASCII Portrait</h1>
+    <p>Turn any photo into a living, glowing portrait with music, emoji captions, and shareable animation.<br />
+       Your photo stays on your device — share anytime via a single link or video.</p>
+    <label class="button">Choose a photo<input id="picker" type="file" accept="image/*" hidden /></label>
+    <p class="small">or drop a photo anywhere on this page</p>
+  </div>
+
+  <!-- Floating top-right action bar (visible once a photo is loaded) -->
+  <div id="topbar" hidden>
+    <button id="btn-music" class="pill" type="button" title="Play / Pause Music">
+      <span class="dot"></span><span id="music-label">Play Music</span>
+    </button>
+    <button id="btn-replay" class="pill icon-only" type="button" title="Replay Animation (R)">↻</button>
+    <button id="btn-share" class="pill accent" type="button" title="Copy Shareable Animated Link">🔗 Share Link</button>
+    <button id="btn-record" class="pill" type="button" title="Record Video with Music">🎬 Video</button>
+    <button id="btn-studio" class="pill" type="button" title="Customize Caption, Song & Watermark">✨ Customize</button>
+  </div>
+
+  <!-- Shared Gift Tap-to-Play Overlay (appears on #share= links so browser allows audio) -->
+  <div id="gift-overlay" hidden>
+    <div class="gift-card">
+      <div class="gift-tag" id="gift-from">✦ SPECIAL PORTRAIT GIFT ✦</div>
+      <div class="gift-caption-preview" id="gift-preview">🎂 Happy Birthday! 🎉✨</div>
+      <button id="btn-open-gift" class="gift-btn" type="button">🎁 Tap to Open with Music 🎵</button>
+      <button id="btn-open-silent" class="gift-silent" type="button">Watch without sound</button>
+    </div>
+  </div>
+
+  <!-- Collapsible Customization Studio Drawer -->
+  <aside id="studio" hidden aria-label="Customize Portrait">
+    <div class="studio-head">
+      <span>✨ Studio</span>
+      <button id="btn-close-studio" class="close-btn" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="studio-body">
+      <div class="sec">
+        <div class="sec-title">Quick Vibe Presets</div>
+        <div class="preset-grid">
+          <button type="button" class="chip" data-preset="birthday">🎂 Birthday</button>
+          <button type="button" class="chip" data-preset="romantic">❤️ Love</button>
+          <button type="button" class="chip" data-preset="wishes">🌟 Wishes</button>
+          <button type="button" class="chip" data-preset="legend">🔥 Legend</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">Caption & Emojis</div>
+        <input id="inp-caption" type="text" maxlength="90" placeholder="🎂 Happy Birthday! 🎉✨" />
+        <div class="emoji-bar" id="emoji-bar">
+          <button type="button" data-em="🎂">🎂</button>
+          <button type="button" data-em="🎉">🎉</button>
+          <button type="button" data-em="🥳">🥳</button>
+          <button type="button" data-em="🎈">🎈</button>
+          <button type="button" data-em="❤️">❤️</button>
+          <button type="button" data-em="✨">✨</button>
+          <button type="button" data-em="🔥">🔥</button>
+          <button type="button" data-em="👑">👑</button>
+          <button type="button" data-em="🌸">🌸</button>
+          <button type="button" data-em="🎶">🎶</button>
+          <button type="button" data-em="🌟">🌟</button>
+          <button type="button" data-em="💫">💫</button>
+        </div>
+        <div class="row-2">
+          <label class="field">
+            <span>Glow Style</span>
+            <select id="sel-caption-style">
+              <option value="gold">Gold ✨</option>
+              <option value="pink">Neon Pink 💖</option>
+              <option value="cyan">Cyan Aura 💎</option>
+              <option value="rainbow">Rainbow 🌈</option>
+              <option value="white">Pure White 🤍</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Position</span>
+            <select id="sel-caption-pos">
+              <option value="bottom">Bottom</option>
+              <option value="top">Top</option>
+            </select>
+          </label>
+        </div>
+        <label class="toggle-row">
+          <input id="chk-emojis" type="checkbox" checked />
+          <span>Floating Emoji Particles ✨</span>
+        </label>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">Song / Music</div>
+        <select id="sel-song">
+          <option value="birthday">🎂 Happy Birthday (Synth)</option>
+          <option value="romantic">💖 Dreamy Love (Synth)</option>
+          <option value="party">🎉 Celebration Groove (Synth)</option>
+          <option value="ambient">✨ Starlight Chill (Synth)</option>
+          <option value="none">🔇 No Music</option>
+        </select>
+        <div class="row-audio">
+          <button id="btn-studio-play" class="mini-btn" type="button">▶ Play</button>
+          <input id="rng-volume" type="range" min="0" max="1" step="0.05" value="0.72" title="Volume" />
+        </div>
+        <div class="row-2">
+          <label class="mini-btn file-btn">
+            🎵 Upload MP3
+            <input id="audio-picker" type="file" accept="audio/*" hidden />
+          </label>
+          <button id="btn-audio-url" class="mini-btn" type="button">🔗 Audio URL</button>
+        </div>
+        <div id="audio-url-wrap" hidden>
+          <input id="inp-audio-url" type="url" placeholder="https://.../song.mp3" />
+          <div class="hint">Public MP3 URLs also travel inside Share Links!</div>
+        </div>
+        <div id="custom-song-tag" class="hint" hidden></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">Watermark</div>
+        <div class="row-2">
+          <input id="inp-watermark" type="text" maxlength="28" value="Govind" placeholder="Govind" />
+          <select id="sel-watermark-style">
+            <option value="badge">✦ GOVIND</option>
+            <option value="signature">Made by Govind</option>
+            <option value="minimal">© Govind</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">Portrait & Export</div>
+        <div class="action-grid">
+          <label class="mini-btn file-btn">
+            🖼 Change Photo
+            <input id="studio-picker" type="file" accept="image/*" hidden />
+          </label>
+          <button id="btn-calib" class="mini-btn" type="button">🎯 Calibrate Eyes</button>
+          <button id="btn-theme" class="mini-btn" type="button">🌓 Dark / Paper</button>
+          <button id="btn-save-png" class="mini-btn" type="button">📸 Save PNG</button>
+          <button id="btn-studio-record" class="mini-btn wide" type="button">🎬 Record Video with Music</button>
+          <button id="btn-studio-share" class="mini-btn wide primary" type="button">🔗 Copy Shareable Animated Link</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" hidden></div>
+
+  <script src="portrait.js"></script>
+  <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
+  <script src="my-portrait.js" onerror="this.remove()"></script>
+  <script src="music-engine.js"></script>
+  <script src="share-codec.js"></script>
+  <script src="animated-ascii.js"></script>
+</body>
+</html>

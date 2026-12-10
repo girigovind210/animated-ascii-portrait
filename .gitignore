@@ -1,0 +1,11 @@
+# Private photo + local embeddings (never committed by accident)
+my-portrait.js
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.mp3
+*.wav
+
+.DS_Store
+Thumbs.db
