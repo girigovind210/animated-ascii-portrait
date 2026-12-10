@@ -1199,21 +1199,69 @@
     if (window.AsciiMusic) window.AsciiMusic.setVolume(rngVolume.value);
   });
 
+  const CLOUDINARY_CLOUD = "tqzc5diy";
+  const CLOUDINARY_PRESET = "ascii_song";
+  let audioUploadPromise = null;
+  let uploadSeq = 0;
+
+  async function uploadAudioToCloud(file) {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("upload_preset", CLOUDINARY_PRESET);
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`, {
+      method: "POST",
+      body: form,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.secure_url) {
+      throw new Error((data.error && data.error.message) || "Upload failed");
+    }
+    return data.secure_url;
+  }
+
   if (audioPicker) {
     audioPicker.addEventListener("change", () => {
       const f = audioPicker.files[0];
       if (!f || !window.AsciiMusic) return;
-      const url = URL.createObjectURL(f);
+      const localUrl = URL.createObjectURL(f);
       extras.songId = "custom";
-      extras.customAudioUrl = ""; // Local blob URL cannot travel in a share link
+      extras.customAudioUrl = "";
       saveExtras();
-      window.AsciiMusic.setCustomAudio(url, f.name);
+      window.AsciiMusic.setCustomAudio(localUrl, f.name);
       syncStudioUI();
       window.AsciiMusic.play();
       if (customSongTag) {
         customSongTag.hidden = false;
-        customSongTag.textContent = `⚠️ Local file (${f.name}) plays only on your device & in 🎬 Video export. To send a real song in Share Link, use 🔍 Search Song above!`;
+        customSongTag.textContent = `⏳ Uploading "${f.name}" to cloud for Share Link...`;
       }
+
+      const targetFile = f;
+      const mySeq = ++uploadSeq;
+      audioUploadPromise = uploadAudioToCloud(targetFile)
+        .then((cloudUrl) => {
+          if (mySeq !== uploadSeq) return "";
+          if (extras.songId === "custom" && !extras.customAudioUrl) {
+            extras.customAudioUrl = cloudUrl;
+            saveExtras();
+            if (inpAudioUrl) inpAudioUrl.value = cloudUrl;
+            if (customSongTag) {
+              customSongTag.hidden = false;
+              customSongTag.textContent = `✅ Uploaded "${targetFile.name}" — travels in Share Link!`;
+            }
+          }
+          return cloudUrl;
+        })
+        .catch((err) => {
+          if (mySeq !== uploadSeq) return "";
+          if (customSongTag) {
+            customSongTag.hidden = false;
+            customSongTag.textContent = `⚠️ Cloud upload failed (${err.message}). Plays locally & in 🎬 Video export.`;
+          }
+          return "";
+        })
+        .finally(() => {
+          if (mySeq === uploadSeq) audioUploadPromise = null;
+        });
     });
   }
 
@@ -1253,7 +1301,12 @@
       showToast("Load a photo first to create a share link.", 3500);
       return;
     }
-    showToast("Creating short share link...");
+    if (audioUploadPromise) {
+      showToast("⏳ Finishing song upload & creating short share link...");
+      try { await audioUploadPromise; } catch (_) {}
+    } else {
+      showToast("Creating short share link...");
+    }
     try {
       const shareSongId = extras.songId === "custom" && !extras.customAudioUrl ? "birthday" : extras.songId;
       const longUrl = await window.ShareCodec.encode({
