@@ -357,17 +357,17 @@
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       // High contrast: shadows thin out, skin and highlights become bright solid glyphs.
-      const n = clamp(((theme === "dark" ? lum : 1 - lum) - 0.04) / 0.92, 0, 1);
+      const n = clamp(((theme === "dark" ? lum : 1 - lum) - 0.03) / 0.93, 0, 1);
       // Dark hair still gets light strokes; edge characters get lighter so the outline dissolves.
-      const ink = (0.2 + 0.8 * Math.pow(n, 0.85)) * (0.45 + 0.55 * cell.fade);
+      const ink = (0.24 + 0.76 * Math.pow(n, 0.68)) * (0.55 + 0.45 * cell.fade);
       cell.ink = ink;
       cell.ch = cell.wisp || RAMP[clamp(Math.round(ink * (RAMP.length - 1)), 0, RAMP.length - 1)];
 
       // Colour: the photo's own colour, a little more saturated, at the brightness of the tone.
-      const grey = (R + G + B) / 3, sat = 1.35;
+      const grey = (R + G + B) / 3, sat = 1.4;
       let r = grey + (R - grey) * sat, g = grey + (G - grey) * sat, b = grey + (B - grey) * sat;
       const m = Math.max(r, g, b, 1);
-      const value = theme === "dark" ? 120 + ink * 135 : 110 - ink * 100;
+      const value = theme === "dark" ? 155 + ink * 100 : 110 - ink * 100;
       r = clamp((r / m) * value, 0, 255) | 0; g = clamp((g / m) * value, 0, 255) | 0; b = clamp((b / m) * value, 0, 255) | 0;
       cell.color = `rgb(${r},${g},${b})`;
     }
@@ -661,7 +661,7 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.6 + energy * 0.22;
+    ctx.globalAlpha = (W < 600 ? 0.78 : 0.65) + energy * 0.22;
     ctx.filter = "blur(5px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
@@ -670,9 +670,11 @@
   // Finishing touches over the whole frame: vignette, film grain, fade from black.
   function drawLens(t, dark) {
     const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
-    const vig = ctx.createRadialGradient(cx, cy, S.h * 0.45, cx, cy, S.w * 0.66);
+    const r0 = Math.min(S.w, S.h) * 0.42;
+    const r1 = Math.hypot(S.w, S.h) * 0.58;
+    const vig = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.25)");
+    vig.addColorStop(1, dark ? "rgba(0,0,0,0.52)" : "rgba(0,0,0,0.25)");
     ctx.fillStyle = vig;
     ctx.fillRect(S.x, S.y, S.w, S.h);
 
@@ -995,7 +997,8 @@
       if (newSettings) settings = newSettings;
       startTime = performance.now();
       build();
-      if (topbar) topbar.hidden = false;
+      if (topbar) topbar.hidden = sharedMode;
+      if (sharedMode && studio) studio.hidden = true;
     };
     img.src = src;
   }
@@ -1458,7 +1461,7 @@
           if (giftPreview) giftPreview.textContent = extras.caption || "✨ Animated Portrait ✨";
           if (giftFrom) giftFrom.textContent = "✦ SPECIAL PORTRAIT GIFT ✦";
 
-          if (giftOverlay) {
+          if (giftOverlay && extras.songId !== "none") {
             giftOverlay.hidden = false;
             const openGift = async (withSound) => {
               giftOverlay.hidden = true;
