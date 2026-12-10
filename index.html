@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Animated ASCII Portrait — @govind</title>
+  <title>Animated ASCII Portrait</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Dancing+Script:wght@700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
 
   <!-- Shown only when no photo is embedded or shared yet -->
   <div id="welcome" hidden>
-    <div class="welcome-badge">@govind</div>
     <h1>Animated ASCII Portrait</h1>
     <p>Turn any photo into a living, glowing portrait with music, emoji captions, and shareable animation.<br />
        Your photo stays on your device — share anytime via a single link or video.</p>
@@ -30,7 +29,7 @@
     <button id="btn-replay" class="pill icon-only" type="button" title="Replay Animation (R)">↻</button>
     <button id="btn-share" class="pill accent" type="button" title="Copy Shareable Animated Link">🔗 Share Link</button>
     <button id="btn-record" class="pill" type="button" title="Record Video with Music">🎬 Video</button>
-    <button id="btn-studio" class="pill" type="button" title="Customize Caption, Song & Watermark">✨ Customize</button>
+    <button id="btn-studio" class="pill" type="button" title="Customize Caption & Song">✨ Customize</button>
   </div>
 
   <!-- Shared Gift Tap-to-Play Overlay (appears on #share= links so browser allows audio) -->
@@ -160,11 +159,11 @@
 
   <div id="toast" hidden></div>
 
-  <script src="portrait.js?v=4"></script>
+  <script src="portrait.js?v=5"></script>
   <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="music-engine.js?v=4"></script>
-  <script src="share-codec.js?v=4"></script>
-  <script src="animated-ascii.js?v=4"></script>
+  <script src="music-engine.js?v=5"></script>
+  <script src="share-codec.js?v=5"></script>
+  <script src="animated-ascii.js?v=5"></script>
 </body>
 </html>

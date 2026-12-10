@@ -40,8 +40,6 @@
   let debug = false;
   let sharedMode = false;
 
-  const WATERMARK_TEXT = "@govind";
-
   const defaultExtras = Object.assign({
     caption: "🎂 Happy Birthday! 🎉✨",
     captionStyle: "gold",
@@ -615,7 +613,6 @@
     drawLens(t, dark);
     drawEmojiCelebration(t, motion, W, H, dark, energy);
     drawCaption(t, W, H, dark, energy);
-    drawWatermark(t, W, H, dark, energy);
     ctx.restore();
   }
 
@@ -798,7 +795,6 @@
     mono:      (sz) => `600 ${Math.round(sz * 0.9)}px "JetBrains Mono", "Courier New", monospace`,
   };
   const getCaptionFont = (sz) => (CAPTION_FONTS[extras.captionFont] || CAPTION_FONTS.editorial)(sz);
-  const WM_FONT = '"JetBrains Mono", "Courier New", ui-monospace, monospace';
   let captionMetaKey = "";
   let captionMeta = { graphemes: [], boxW: 0, boxH: 0, fontSize: 14, padX: 13, textMaxW: 200 };
   let captionStaticKey = "";
@@ -815,7 +811,6 @@
     ]).then(() => {
       captionMetaKey = "";
       captionStaticKey = "";
-      wmKey = "";
     }).catch(() => {});
   }
 
@@ -985,60 +980,6 @@
       }
     }
 
-    ctx.restore();
-  }
-
-  // Locked minimal "@govind" watermark in the bottom-right corner (cached sprite for 60fps smoothness)
-  let wmKey = "";
-  let wmCanvas = null;
-  let wmW = 0;
-  let wmH = 0;
-  let wmPad = 10;
-
-  function ensureWatermarkSprite(dark, small) {
-    const key = `${dark ? 1 : 0}|${small ? 1 : 0}`;
-    if (key === wmKey && wmCanvas) return wmCanvas;
-    wmKey = key;
-
-    const fontSize = small ? 8.5 : 9.5;
-    const font = `600 ${fontSize}px ${WM_FONT}`;
-
-    if (!wmCanvas) wmCanvas = document.createElement("canvas");
-    const wctx = wmCanvas.getContext("2d");
-    wctx.font = font;
-    const tw = wctx.measureText(WATERMARK_TEXT).width;
-    const bw = Math.ceil(tw + 4);
-    const bh = 16;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    wmW = bw + wmPad * 2;
-    wmH = bh + wmPad * 2;
-    wmCanvas.width = wmW * dpr;
-    wmCanvas.height = wmH * dpr;
-    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    wctx.font = font;
-    wctx.textAlign = "center";
-    wctx.textBaseline = "middle";
-    wctx.shadowColor = dark ? "rgba(255, 215, 130, 0.4)" : "transparent";
-    wctx.shadowBlur = dark ? 6 : 0;
-    wctx.fillStyle = dark ? "rgba(255, 232, 178, 0.72)" : "rgba(30, 30, 38, 0.65)";
-    wctx.fillText(WATERMARK_TEXT, wmW / 2, wmH / 2 + 0.5);
-    return wmCanvas;
-  }
-
-  function drawWatermark(t, W, H, dark) {
-    const fade = smooth(0.5, 1.6, t);
-    if (fade <= 0.01) return;
-
-    const sprite = ensureWatermarkSprite(dark, W < 540);
-    const margin = W < 540 ? 10 : 14;
-    const x = W - (wmW - wmPad) - margin;
-    const y = H - (wmH - wmPad) - margin;
-
-    ctx.save();
-    ctx.globalAlpha = fade;
-    ctx.drawImage(sprite, x, y, wmW, wmH);
     ctx.restore();
   }
 
@@ -1247,7 +1188,7 @@
     out.width = Math.round(stage.w * dpr); out.height = Math.round(stage.h * dpr);
     out.getContext("2d").drawImage(canvas, stage.x * dpr, stage.y * dpr, out.width, out.height, 0, 0, out.width, out.height);
     const a = document.createElement("a");
-    a.download = "govind-ascii-portrait.png"; a.href = out.toDataURL("image/png"); a.click();
+    a.download = "animated-ascii-portrait.png"; a.href = out.toDataURL("image/png"); a.click();
   }
 
   async function sharePortrait() {
@@ -1304,7 +1245,7 @@
       const sizeNote = shortUrl ? "Short Link" : `${Math.round(url.length / 1024 * 10) / 10} KB`;
       showToast(
         `${copied ? "✅ <b>Short share link copied!</b>" : "🔗 <b>Share link ready:</b>"} (${sizeNote})` +
-        `${localAudioNote}${fileProtoNote}<pre>${url}</pre><i>Anyone with this link sees the full animation, caption, emojis, music & @govind watermark. Click outside to close.</i>`,
+        `${localAudioNote}${fileProtoNote}<pre>${url}</pre><i>Anyone with this link sees the full animation, caption, emojis & music. Click outside to close.</i>`,
         14000
       );
     } catch (err) {
@@ -1378,10 +1319,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `govind-ascii-portrait.${ext}`;
+      a.download = `animated-ascii-portrait.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      showToast(`✅ Video saved as <b>govind-ascii-portrait.${ext}</b>!`, 5000);
+      showToast(`✅ Video saved as <b>animated-ascii-portrait.${ext}</b>!`, 5000);
     };
 
     // Replay reveal from the start so the video includes the full opening animation
@@ -1515,7 +1456,7 @@
           const giftPreview = document.getElementById("gift-preview");
           const giftFrom = document.getElementById("gift-from");
           if (giftPreview) giftPreview.textContent = extras.caption || "✨ Animated Portrait ✨";
-          if (giftFrom) giftFrom.textContent = WATERMARK_TEXT;
+          if (giftFrom) giftFrom.textContent = "✦ SPECIAL PORTRAIT GIFT ✦";
 
           if (giftOverlay) {
             giftOverlay.hidden = false;
