@@ -1101,7 +1101,8 @@
     btn.addEventListener("click", () => {
       const p = PRESETS[btn.dataset.preset];
       if (!p) return;
-      Object.assign(extras, p);
+      const keepCustom = extras.songId === "custom" && (extras.customAudioUrl || (window.AsciiMusic && window.AsciiMusic.getState().customSrc));
+      Object.assign(extras, p, keepCustom ? { songId: "custom" } : {});
       saveExtras();
       syncStudioUI();
       if (window.AsciiMusic && extras.songId !== "none") window.AsciiMusic.play();
